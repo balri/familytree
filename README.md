@@ -13,6 +13,10 @@ Local `vercel dev` uses the same Supabase sign-in requirement as deployed enviro
 
 Create a production build with `npm run build`. The GEDCOM is not copied into `dist`.
 
+## Pre-commit checks
+
+Husky runs lint-staged to format staged TypeScript, React, CSS, HTML, JSON, and Markdown files, then runs the production build and test suite. `npm install` installs the hook.
+
 ## Deploy to Vercel
 
 The included `vercel.json` configures Vercel to run `npm install`, `npm run build`, and serve `dist`. Vercel automatically detects the Vite project.
