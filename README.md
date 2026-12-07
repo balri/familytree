@@ -15,7 +15,7 @@ Create a production build with `npm run build`. The GEDCOM is not copied into `d
 
 ## Pre-commit checks
 
-Husky runs lint-staged to format staged TypeScript, React, CSS, HTML, JSON, and Markdown files, then runs the production build and test suite. `npm install` installs the hook.
+Husky runs lint-staged to format staged TypeScript, React, CSS, HTML, JSON, and Markdown files, then runs ESLint, the production build, and the test suite. `npm install` installs the hook.
 
 ## Deploy to Vercel
 

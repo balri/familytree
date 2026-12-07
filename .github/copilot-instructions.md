@@ -17,5 +17,6 @@
 ## Validation
 
 - Run `npm test -- --run` for tests and `npm run build` for type-checking and the production build.
+- Run `npm run lint` for ESLint checks.
 - Use `vercel dev --listen 127.0.0.1:3000` to exercise API routes locally; `npm run dev` alone does not run them.
 - Update the README when changing setup, deployment, archive storage, or authentication behavior.

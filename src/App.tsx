@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { displayFactTag, parseGedcom, type Family, type GedcomData, type Person } from "./gedcom";
+import {
+  displayFactTag,
+  parseGedcom,
+  type Family,
+  type GedcomData,
+  type Person,
+} from "./gedcom";
 import { supabase } from "./supabase";
 
 const selectedPersonStorageKey = "kinship:last-selected-person";
@@ -13,7 +19,11 @@ function personLabel(person: Person | undefined, id: string): string {
   return person?.name ?? `Unknown person (${id})`;
 }
 
-function factSummary(fact: { value: string; date?: string; place?: string }): string {
+function factSummary(fact: {
+  value: string;
+  date?: string;
+  place?: string;
+}): string {
   return [fact.date, fact.place, fact.value].filter(Boolean).join(" · ");
 }
 
@@ -37,13 +47,21 @@ function FamilyLinks({
       <h3>{heading}</h3>
       <div className="family-people">
         {ids.map((id) => (
-          <button className="person-chip" key={`${family.id}-${id}`} onClick={() => onSelect(id)}>
-            <span className="avatar">{personLabel(people.get(id), id).charAt(0)}</span>
+          <button
+            className="person-chip"
+            key={`${family.id}-${id}`}
+            onClick={() => onSelect(id)}
+          >
+            <span className="avatar">
+              {personLabel(people.get(id), id).charAt(0)}
+            </span>
             <span>
               <strong>{personLabel(people.get(id), id)}</strong>
               <small>{id}</small>
             </span>
-            <span className="arrow" aria-hidden="true">↗</span>
+            <span className="arrow" aria-hidden="true">
+              ↗
+            </span>
           </button>
         ))}
       </div>
@@ -54,7 +72,7 @@ function FamilyLinks({
 function App() {
   const [data, setData] = useState<GedcomData | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase));
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [resetPassword, setResetPassword] = useState("");
@@ -64,7 +82,8 @@ function App() {
   const [resetMode, setResetMode] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [passwordFormOpen, setPasswordFormOpen] = useState(false);
-  const [passwordRecoveryRequired, setPasswordRecoveryRequired] = useState(false);
+  const [passwordRecoveryRequired, setPasswordRecoveryRequired] =
+    useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -77,10 +96,7 @@ function App() {
   const hasArchiveAccess = Boolean(session);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      return;
-    }
+    if (!supabase) return;
 
     let cancelled = false;
     const {
@@ -97,6 +113,9 @@ function App() {
       } else if (event === "SIGNED_OUT") {
         setPasswordFormOpen(false);
         setPasswordRecoveryRequired(false);
+        setData(null);
+        setSelectedId("");
+        setFileName("");
       }
     });
 
@@ -104,7 +123,8 @@ function App() {
       .getSession()
       .then(({ data: sessionData, error: sessionError }) => {
         if (cancelled) return;
-        if (sessionError) setAuthError("Could not check your sign-in. Please reload the page.");
+        if (sessionError)
+          setAuthError("Could not check your sign-in. Please reload the page.");
         setSession(sessionData.session);
         setAuthLoading(false);
       })
@@ -121,15 +141,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!accessToken || passwordFormOpen) {
-      setData(null);
-      if (!accessToken) {
-        setSelectedId("");
-        setFileName("");
-      }
-      setLoading(false);
-      return;
-    }
+    if (!accessToken || passwordFormOpen) return;
 
     let cancelled = false;
 
@@ -138,7 +150,9 @@ function App() {
       setError("");
       try {
         const response = await fetch("/api/archive", {
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          headers: accessToken
+            ? { Authorization: `Bearer ${accessToken}` }
+            : {},
         });
         if (response.status === 401 && supabase) {
           setData(null);
@@ -153,7 +167,9 @@ function App() {
         if (!response.ok) {
           const detail = (await response.text()).trim().slice(0, 240);
           const suffix = detail ? `: ${detail}` : "";
-          throw new Error(`Could not load the family archive (HTTP ${response.status})${suffix}.`);
+          throw new Error(
+            `Could not load the family archive (HTTP ${response.status})${suffix}.`,
+          );
         }
         const parsed = parseGedcom(await response.text());
         if (parsed.people.length === 0) {
@@ -161,19 +177,29 @@ function App() {
         }
         if (cancelled) return;
         const defaultId =
-          parsed.people.find((person) => person.id === "I00001")?.id ?? parsed.people[0].id;
+          parsed.people.find((person) => person.id === "I00001")?.id ??
+          parsed.people[0].id;
         let rememberedId: string | null = null;
         try {
           rememberedId = window.localStorage.getItem(selectedPersonStorageKey);
         } catch {
-          setSelectionStorageError("This browser could not remember your selected person.");
+          setSelectionStorageError(
+            "This browser could not remember your selected person.",
+          );
         }
         setData(parsed);
-        setSelectedId(parsed.people.find((person) => person.id === rememberedId)?.id ?? defaultId);
+        selectPerson(
+          parsed.people.find((person) => person.id === rememberedId)?.id ??
+            defaultId,
+        );
         setFileName("family-archive.ged");
       } catch (cause) {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "The family archive could not be read.");
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "The family archive could not be read.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -185,17 +211,6 @@ function App() {
       cancelled = true;
     };
   }, [accessToken, loadAttempt, passwordFormOpen]);
-
-  useEffect(() => {
-    if (!selectedId) return;
-
-    try {
-      window.localStorage.setItem(selectedPersonStorageKey, selectedId);
-      setSelectionStorageError("");
-    } catch {
-      setSelectionStorageError("This browser could not remember your selected person.");
-    }
-  }, [selectedId]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -209,7 +224,9 @@ function App() {
         password: authPassword,
       });
       if (signInError) {
-        setAuthError("Sign-in failed. Check your details or ask for an archive invitation.");
+        setAuthError(
+          "Sign-in failed. Check your details or ask for an archive invitation.",
+        );
       } else {
         setAuthPassword("");
       }
@@ -304,7 +321,9 @@ function App() {
   const results = useMemo(() => {
     if (!data) return [];
     const search = query.trim().toLocaleLowerCase();
-    const sorted = [...data.people].sort((a, b) => a.name.localeCompare(b.name));
+    const sorted = [...data.people].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
     if (!search) return sorted.slice(0, 100);
     return sorted
       .filter(
@@ -317,8 +336,20 @@ function App() {
 
   function showPerson(id: string) {
     if (peopleById.has(id)) {
-      setSelectedId(id);
+      selectPerson(id);
       setQuery("");
+    }
+  }
+
+  function selectPerson(id: string) {
+    setSelectedId(id);
+    try {
+      window.localStorage.setItem(selectedPersonStorageKey, id);
+      setSelectionStorageError("");
+    } catch {
+      setSelectionStorageError(
+        "This browser could not remember your selected person.",
+      );
     }
   }
 
@@ -336,7 +367,9 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="Kinship home">
           <span className="brand-mark">k</span>
-          <span>kinship<span className="brand-period">.</span></span>
+          <span>
+            kinship<span className="brand-period">.</span>
+          </span>
         </a>
         <div className="topbar-right">
           <span className="privacy-label">
@@ -345,12 +378,17 @@ function App() {
               ? `Private archive · ${session.user.email ?? "Signed in"}`
               : "Invite-only archive"}
           </span>
-          {session && authError && <span className="auth-feedback" role="alert">{authError}</span>}
+          {session && authError && (
+            <span className="auth-feedback" role="alert">
+              {authError}
+            </span>
+          )}
           {session && !passwordFormOpen && (
             <button
               className="quiet-button"
               onClick={() => {
                 setPasswordFormOpen(true);
+                setData(null);
                 setAuthError("");
               }}
             >
@@ -358,7 +396,11 @@ function App() {
             </button>
           )}
           {session && (
-            <button className="quiet-button" disabled={authBusy} onClick={() => void signOut()}>
+            <button
+              className="quiet-button"
+              disabled={authBusy}
+              onClick={() => void signOut()}
+            >
               {authBusy ? "Signing out…" : "Sign out"}
             </button>
           )}
@@ -367,9 +409,14 @@ function App() {
 
       <section className="intro">
         <p className="eyebrow">YOUR FAMILY, REMEMBERED</p>
-        <h1>A living archive<br />of the people before us.</h1>
+        <h1>
+          A living archive
+          <br />
+          of the people before us.
+        </h1>
         <p className="intro-copy">
-          Explore the stories, dates, and connections held in your family history.
+          Explore the stories, dates, and connections held in your family
+          history.
         </p>
       </section>
 
@@ -433,8 +480,15 @@ function App() {
             </p>
             {!authLoading && supabase && passwordFormOpen && session && (
               <>
-                {authError && <p className="auth-error" role="alert">{authError}</p>}
-                <form className="auth-form" onSubmit={(event) => void updatePassword(event)}>
+                {authError && (
+                  <p className="auth-error" role="alert">
+                    {authError}
+                  </p>
+                )}
+                <form
+                  className="auth-form"
+                  onSubmit={(event) => void updatePassword(event)}
+                >
                   <label>
                     New password
                     <input
@@ -455,12 +509,18 @@ function App() {
                       minLength={8}
                       required
                       value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      onChange={(event) =>
+                        setConfirmPassword(event.target.value)
+                      }
                       disabled={authBusy}
                     />
                   </label>
                   <div className="auth-actions">
-                    <button className="primary-button" type="submit" disabled={authBusy}>
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={authBusy}
+                    >
                       {authBusy ? "Updating…" : "Update password"}
                     </button>
                     {!passwordRecoveryRequired && (
@@ -478,13 +538,21 @@ function App() {
             )}
             {!authLoading && supabase && !hasArchiveAccess && resetMode && (
               <>
-                {authError && <p className="auth-error" role="alert">{authError}</p>}
-                {resetEmailSent && (
-                  <p className="auth-success" role="status">
-                    If an invited account matches that email, a password reset link has been sent.
+                {authError && (
+                  <p className="auth-error" role="alert">
+                    {authError}
                   </p>
                 )}
-                <form className="auth-form" onSubmit={(event) => void sendPasswordReset(event)}>
+                {resetEmailSent && (
+                  <p className="auth-success" role="status">
+                    If an invited account matches that email, a password reset
+                    link has been sent.
+                  </p>
+                )}
+                <form
+                  className="auth-form"
+                  onSubmit={(event) => void sendPasswordReset(event)}
+                >
                   <label>
                     Email
                     <input
@@ -500,7 +568,11 @@ function App() {
                     />
                   </label>
                   <div className="auth-actions">
-                    <button className="primary-button" type="submit" disabled={authBusy}>
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={authBusy}
+                    >
                       {authBusy ? "Sending…" : "Send reset link"}
                     </button>
                     <button
@@ -519,8 +591,15 @@ function App() {
             )}
             {!authLoading && supabase && !hasArchiveAccess && !resetMode && (
               <>
-                {authError && <p className="auth-error" role="alert">{authError}</p>}
-                <form className="auth-form" onSubmit={(event) => void signIn(event)}>
+                {authError && (
+                  <p className="auth-error" role="alert">
+                    {authError}
+                  </p>
+                )}
+                <form
+                  className="auth-form"
+                  onSubmit={(event) => void signIn(event)}
+                >
                   <label>
                     Email
                     <input
@@ -543,7 +622,11 @@ function App() {
                       disabled={authBusy}
                     />
                   </label>
-                  <button className="primary-button" type="submit" disabled={authBusy}>
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={authBusy}
+                  >
                     {authBusy ? "Signing in…" : "Sign in"}
                   </button>
                 </form>
@@ -561,7 +644,10 @@ function App() {
               </>
             )}
             {hasArchiveAccess && !loading && (
-              <button className="primary-button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+              <button
+                className="primary-button"
+                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+              >
                 Retry loading the archive <span aria-hidden="true">↻</span>
               </button>
             )}
@@ -575,7 +661,9 @@ function App() {
                 <p className="eyebrow">FAMILY ARCHIVE</p>
                 <h2>People</h2>
               </div>
-              <span className="count-pill">{formatNumber(data.people.length)}</span>
+              <span className="count-pill">
+                {formatNumber(data.people.length)}
+              </span>
             </div>
             <label className="search-field">
               <span aria-hidden="true">⌕</span>
@@ -586,7 +674,9 @@ function App() {
                 onChange={(event) => setQuery(event.target.value)}
               />
               {query && (
-                <button aria-label="Clear search" onClick={() => setQuery("")}>×</button>
+                <button aria-label="Clear search" onClick={() => setQuery("")}>
+                  ×
+                </button>
               )}
             </label>
             <p className="list-caption">
@@ -597,9 +687,11 @@ function App() {
                 <button
                   className={`person-row${item.id === selectedId ? " selected" : ""}`}
                   key={item.id}
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => selectPerson(item.id)}
                 >
-                  <span className={`avatar avatar-${item.sex.toLowerCase() || "unknown"}`}>
+                  <span
+                    className={`avatar avatar-${item.sex.toLowerCase() || "unknown"}`}
+                  >
                     {item.name.charAt(0)}
                   </span>
                   <span className="person-row-text">
@@ -609,7 +701,11 @@ function App() {
                   {item.id === selectedId && <span className="selected-dot" />}
                 </button>
               ))}
-              {results.length === 0 && <p className="empty-search">No people found. Try another name.</p>}
+              {results.length === 0 && (
+                <p className="empty-search">
+                  No people found. Try another name.
+                </p>
+              )}
             </div>
           </aside>
 
@@ -617,21 +713,36 @@ function App() {
             {person ? (
               <>
                 <div className="profile-heading">
-                  <div className="profile-monogram">{person.name.charAt(0)}</div>
+                  <div className="profile-monogram">
+                    {person.name.charAt(0)}
+                  </div>
                   <div className="profile-title">
                     <p className="eyebrow">PERSON RECORD · {person.id}</p>
                     <h2>{person.name}</h2>
                     <p className="life-dates">
-                      {birth?.date || birth?.place ? `b. ${factSummary(birth)}` : "Birth details unknown"}
-                      {death?.date || death?.place ? `  ·  d. ${factSummary(death)}` : ""}
+                      {birth?.date || birth?.place
+                        ? `b. ${factSummary(birth)}`
+                        : "Birth details unknown"}
+                      {death?.date || death?.place
+                        ? `  ·  d. ${factSummary(death)}`
+                        : ""}
                     </p>
                   </div>
                 </div>
 
                 <div className="profile-stats">
-                  <div><small>Born</small><strong>{birth?.date ?? "Not recorded"}</strong></div>
-                  <div><small>Birthplace</small><strong>{birth?.place ?? "Not recorded"}</strong></div>
-                  <div><small>Sex</small><strong>{person.sex || "Not recorded"}</strong></div>
+                  <div>
+                    <small>Born</small>
+                    <strong>{birth?.date ?? "Not recorded"}</strong>
+                  </div>
+                  <div>
+                    <small>Birthplace</small>
+                    <strong>{birth?.place ?? "Not recorded"}</strong>
+                  </div>
+                  <div>
+                    <small>Sex</small>
+                    <strong>{person.sex || "Not recorded"}</strong>
+                  </div>
                 </div>
 
                 <section className="detail-section">
@@ -646,23 +757,39 @@ function App() {
                           <span className="event-marker" />
                           <div>
                             <strong>{displayFactTag(fact.tag)}</strong>
-                            <p>{factSummary(fact) || "No further details recorded"}</p>
+                            <p>
+                              {factSummary(fact) ||
+                                "No further details recorded"}
+                            </p>
                           </div>
                         </div>
                       ))}
                     </div>
-                  ) : <p className="muted-copy">No life events recorded for this person.</p>}
+                  ) : (
+                    <p className="muted-copy">
+                      No life events recorded for this person.
+                    </p>
+                  )}
                 </section>
 
                 {person.notes.length > 0 && (
                   <section className="detail-section">
-                    <div className="section-title"><h3>Notes</h3></div>
-                    {person.notes.map((note, index) => <p className="note-card" key={index}>{note}</p>)}
+                    <div className="section-title">
+                      <h3>Notes</h3>
+                    </div>
+                    {person.notes.map((note, index) => (
+                      <p className="note-card" key={index}>
+                        {note}
+                      </p>
+                    ))}
                   </section>
                 )}
 
                 {originFamilies.map((family) => (
-                  <section className="detail-section family-section" key={family.id}>
+                  <section
+                    className="detail-section family-section"
+                    key={family.id}
+                  >
                     <div className="section-title">
                       <h3>Family of origin</h3>
                       <span>{family.id}</span>
@@ -683,14 +810,18 @@ function App() {
                     />
                     {family.facts.map((fact, index) => (
                       <p className="family-fact" key={`${fact.tag}-${index}`}>
-                        {displayFactTag(fact.tag)}{factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
+                        {displayFactTag(fact.tag)}
+                        {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
                       </p>
                     ))}
                   </section>
                 ))}
 
                 {ownFamilies.map((family) => (
-                  <section className="detail-section family-section" key={family.id}>
+                  <section
+                    className="detail-section family-section"
+                    key={family.id}
+                  >
                     <div className="section-title">
                       <h3>Partners &amp; children</h3>
                       <span>{family.id}</span>
@@ -711,14 +842,17 @@ function App() {
                     />
                     {family.facts.map((fact, index) => (
                       <p className="family-fact" key={`${fact.tag}-${index}`}>
-                        {displayFactTag(fact.tag)}{factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
+                        {displayFactTag(fact.tag)}
+                        {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
                       </p>
                     ))}
                   </section>
                 ))}
               </>
             ) : (
-              <div className="empty-profile">Select a person to see their record.</div>
+              <div className="empty-profile">
+                Select a person to see their record.
+              </div>
             )}
           </article>
         </section>
@@ -727,9 +861,12 @@ function App() {
       <footer className="page-footer">
         {data && !passwordFormOpen ? (
           <span>
-            Showing <strong>{fileName}</strong> · {formatNumber(data.people.length)} people ·{" "}
-            {formatNumber(data.families.length)} families · {formatNumber(data.sourceCount)} sources
-            {data.warnings > 0 && ` · ${formatNumber(data.warnings)} unreadable or duplicate lines`}
+            Showing <strong>{fileName}</strong> ·{" "}
+            {formatNumber(data.people.length)} people ·{" "}
+            {formatNumber(data.families.length)} families ·{" "}
+            {formatNumber(data.sourceCount)} sources
+            {data.warnings > 0 &&
+              ` · ${formatNumber(data.warnings)} unreadable or duplicate lines`}
           </span>
         ) : (
           <span>
@@ -745,11 +882,11 @@ function App() {
           </span>
         )}
         {selectionStorageError && (
-          <span className="storage-warning" role="status">{selectionStorageError}</span>
+          <span className="storage-warning" role="status">
+            {selectionStorageError}
+          </span>
         )}
-        <span className="footer-note">
-          GEDCOM reader · Invite-only access
-        </span>
+        <span className="footer-note">GEDCOM reader · Invite-only access</span>
       </footer>
     </main>
   );
