@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayFactTag, parseGedcom } from "./gedcom";
+import { displayFactTag, matchesPersonSearch, parseGedcom } from "./gedcom";
 
 describe("parseGedcom", () => {
   it("parses names, continuation lines, events, and family references", () => {
@@ -94,5 +94,30 @@ describe("parseGedcom", () => {
 
   it("labels the underscore-prefixed military service extension", () => {
     expect(displayFactTag("_MILT")).toBe("Military Service");
+  });
+});
+
+describe("matchesPersonSearch", () => {
+  const person = {
+    id: "I1",
+    name: "James A Healy",
+    facts: [{ tag: "ALIA", value: "Jimmy Healy" }],
+  };
+
+  it("matches ordered name terms separated by other name parts", () => {
+    expect(matchesPersonSearch(person, "James Healy")).toBe(true);
+  });
+
+  it("preserves partial-name and ID searches", () => {
+    expect(matchesPersonSearch(person, "Jam Hea")).toBe(true);
+    expect(matchesPersonSearch(person, "I1")).toBe(true);
+  });
+
+  it("matches alias fields", () => {
+    expect(matchesPersonSearch(person, "Jimmy Healy")).toBe(true);
+  });
+
+  it("does not match name terms in reverse order", () => {
+    expect(matchesPersonSearch(person, "Healy James")).toBe(false);
   });
 });

@@ -260,3 +260,31 @@ export function displayFactTag(tag: string): string {
   };
   return labels[tag] ?? tag.replaceAll("_", " ");
 }
+
+export function matchesPersonSearch(
+  person: Pick<Person, "name" | "id" | "facts">,
+  query: string,
+): boolean {
+  const search = query.trim().toLocaleLowerCase();
+  if (!search) return true;
+
+  const terms = search.split(/\s+/);
+  const matchesTerms = (value: string): boolean => {
+    const normalized = value.toLocaleLowerCase();
+    let position = 0;
+    for (const term of terms) {
+      position = normalized.indexOf(term, position);
+      if (position < 0) return false;
+      position += term.length;
+    }
+    return true;
+  };
+
+  return (
+    matchesTerms(person.name) ||
+    person.facts.some(
+      (fact) => fact.tag === "ALIA" && matchesTerms(fact.value),
+    ) ||
+    person.id.toLocaleLowerCase().includes(search)
+  );
+}

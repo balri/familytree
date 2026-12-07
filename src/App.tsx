@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   displayFactTag,
+  matchesPersonSearch,
   parseGedcom,
   type Family,
   type GedcomData,
@@ -326,11 +327,7 @@ function App() {
     );
     if (!search) return sorted.slice(0, 100);
     return sorted
-      .filter(
-        (item) =>
-          item.name.toLocaleLowerCase().includes(search) ||
-          item.id.toLocaleLowerCase().includes(search),
-      )
+      .filter((item) => matchesPersonSearch(item, search))
       .slice(0, 100);
   }, [data, query]);
 
