@@ -1,0 +1,30 @@
+{
+  "name": "family-tree-viewer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/auth-js": "^2.109.0",
+    "@supabase/supabase-js": "^2.109.0",
+    "@vercel/blob": "^2.9.0",
+    "@vitejs/plugin-react": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "vite": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
+  }
+}
