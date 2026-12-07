@@ -62,6 +62,23 @@ describe("parseGedcom", () => {
     expect(data.people[0].name).toBe("Unnamed person");
   });
 
+  it("hides surrounding slashes in fact and note values", () => {
+    const data = parseGedcom(`0 @I1@ INDI
+1 ALIA /Bessie/
+1 OCCU /Teacher/
+1 RESI /Somewhere/
+2 DATE /1900/
+2 PLAC /Sample Town/
+1 NOTE /A note/`);
+
+    expect(data.people[0].facts).toEqual([
+      { tag: "ALIA", value: "Bessie" },
+      { tag: "OCCU", value: "Teacher" },
+      { tag: "RESI", value: "Somewhere", date: "1900", place: "Sample Town" },
+    ]);
+    expect(data.people[0].notes).toEqual(["A note"]);
+  });
+
   it("resolves shared note references and preserves unresolved references", () => {
     const data = parseGedcom(`0 @I1@ INDI
 1 NOTE @NI00004@
