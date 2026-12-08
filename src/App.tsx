@@ -125,6 +125,7 @@ function App() {
   const [passwordRecoveryRequired, setPasswordRecoveryRequired] =
     useState(false);
   const [selectedId, setSelectedId] = useState("");
+  const [shareStatus, setShareStatus] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [selectionStorageError, setSelectionStorageError] = useState("");
@@ -219,6 +220,9 @@ function App() {
         const defaultId =
           parsed.people.find((person) => person.id === "I00001")?.id ??
           parsed.people[0].id;
+        const linkedId = new URLSearchParams(window.location.search).get(
+          "person",
+        );
         let rememberedId: string | null = null;
         try {
           rememberedId = window.localStorage.getItem(selectedPersonStorageKey);
@@ -227,11 +231,12 @@ function App() {
             "This browser could not remember your selected person.",
           );
         }
-        setData(parsed);
-        selectPerson(
+        const selectedPersonId =
+          parsed.people.find((person) => person.id === linkedId)?.id ??
           parsed.people.find((person) => person.id === rememberedId)?.id ??
-            defaultId,
-        );
+          defaultId;
+        setData(parsed);
+        selectPerson(selectedPersonId);
         setFileName("family-archive.ged");
       } catch (cause) {
         if (!cancelled) {
@@ -376,12 +381,50 @@ function App() {
 
   function selectPerson(id: string) {
     setSelectedId(id);
+    setShareStatus("");
+    const url = new URL(window.location.href);
+    url.searchParams.set("person", id);
+    window.history.replaceState(window.history.state, "", url);
     try {
       window.localStorage.setItem(selectedPersonStorageKey, id);
       setSelectionStorageError("");
     } catch {
       setSelectionStorageError(
         "This browser could not remember your selected person.",
+      );
+    }
+  }
+
+  async function sharePerson() {
+    if (!person) return;
+
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set("person", person.id);
+    const shareUrl = url.toString();
+    setShareStatus("");
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: person.name,
+          text: `View ${person.name} in the family archive. Sign-in is required.`,
+          url: shareUrl,
+        });
+        setShareStatus("Share link sent.");
+        return;
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareStatus("Link copied. The recipient will need archive access.");
+    } catch {
+      setShareStatus(
+        "Could not copy the link. You can copy it from the address bar.",
       );
     }
   }
@@ -760,6 +803,19 @@ function App() {
                         ? `  ·  d. ${factSummary(death)}`
                         : ""}
                     </p>
+                  </div>
+                  <div className="profile-actions">
+                    <button
+                      className="quiet-button"
+                      onClick={() => void sharePerson()}
+                    >
+                      Share
+                    </button>
+                    {shareStatus && (
+                      <span className="share-feedback" role="status">
+                        {shareStatus}
+                      </span>
+                    )}
                   </div>
                 </div>
 
