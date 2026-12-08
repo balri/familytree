@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { displayFactTag, matchesPersonSearch, parseGedcom } from "./gedcom";
+import {
+  comparePeopleBySurnameThenFirstName,
+  displayFactTag,
+  matchesPersonSearch,
+  parseGedcom,
+} from "./gedcom";
 
 describe("parseGedcom", () => {
   it("parses names, continuation lines, events, and family references", () => {
@@ -55,6 +60,25 @@ describe("parseGedcom", () => {
     expect(data.people[0].name).toBe("Ada Lovelace Example");
   });
 
+  it("sorts people by surname and then first name", () => {
+    const data = parseGedcom(`0 @I1@ INDI
+1 NAME William /Zulu/
+0 @I2@ INDI
+1 NAME Zara /Alpha/
+0 @I3@ INDI
+1 NAME Anna /Alpha/
+0 @I4@ INDI
+1 NAME Bea Jane /Beta/
+2 GIVN Bea Jane
+2 SURN Beta`);
+
+    expect(
+      [...data.people]
+        .sort(comparePeopleBySurnameThenFirstName)
+        .map((person) => person.id),
+    ).toEqual(["I3", "I2", "I4", "I1"]);
+  });
+
   it("uses a readable fallback for empty legacy name fields", () => {
     const data = parseGedcom(`0 @I1@ INDI
 1 NAME //`);
@@ -95,6 +119,53 @@ describe("parseGedcom", () => {
   it("labels the underscore-prefixed military service extension", () => {
     expect(displayFactTag("_MILT")).toBe("Military Service");
   });
+
+  it("uses an EVEN TYPE as its label", () => {
+    const data = parseGedcom(`0 @I1@ INDI
+1 EVEN
+2 TYPE /Baptised/
+1 EVEN`);
+
+    expect(data.people[0].facts).toEqual([
+      { tag: "EVEN", value: "", type: "Baptised" },
+      { tag: "EVEN", value: "" },
+    ]);
+    expect(displayFactTag("EVEN", data.people[0].facts[0].type)).toBe(
+      "Baptised",
+    );
+    expect(displayFactTag(data.people[0].facts[1].tag)).toBe("Event");
+  });
+
+  it("resolves source citations to titles and safe links", () => {
+    const data = parseGedcom(`0 @I1@ INDI
+1 SOUR @S2@
+1 BIRT
+2 SOUR @S1@
+0 @S1@ SOUR
+1 TITL Parish register
+1 _URL https://example.org/register
+0 @S2@ SOUR
+1 TITL Family Bible
+1 _URL javascript:alert(1)`);
+
+    expect(data.people[0].facts[0].sources).toEqual([
+      { title: "Parish register", url: "https://example.org/register" },
+    ]);
+    expect(data.people[0].sources).toEqual([{ title: "Family Bible" }]);
+  });
+
+  it("displays inline source citations", () => {
+    const data = parseGedcom(`0 @I1@ INDI
+1 OCCU
+2 SOUR https://example.org/census`);
+
+    expect(data.people[0].facts[0].sources).toEqual([
+      {
+        title: "https://example.org/census",
+        url: "https://example.org/census",
+      },
+    ]);
+  });
 });
 
 describe("matchesPersonSearch", () => {
@@ -119,5 +190,15 @@ describe("matchesPersonSearch", () => {
 
   it("does not match name terms in reverse order", () => {
     expect(matchesPersonSearch(person, "Healy James")).toBe(false);
+  });
+
+  it("hides names beginning with ? or a digit only when unsearched", () => {
+    const unknownPerson = { id: "I2", name: "?Unknown Person", facts: [] };
+    const numberedPerson = { id: "I3", name: "123 Unknown Person", facts: [] };
+
+    expect(matchesPersonSearch(unknownPerson, "")).toBe(false);
+    expect(matchesPersonSearch(numberedPerson, "")).toBe(false);
+    expect(matchesPersonSearch(unknownPerson, "Unknown")).toBe(true);
+    expect(matchesPersonSearch(numberedPerson, "I3")).toBe(true);
   });
 });

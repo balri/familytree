@@ -1,15 +1,25 @@
 export interface Fact {
   tag: string;
   value: string;
+  type?: string;
   date?: string;
   place?: string;
+  sources?: SourceCitation[];
+}
+
+export interface SourceCitation {
+  title: string;
+  url?: string;
 }
 
 export interface Person {
   id: string;
   name: string;
+  firstName: string;
+  surname: string;
   sex: string;
   facts: Fact[];
+  sources?: SourceCitation[];
   notes: string[];
   familyAsChild: string[];
   familyAsSpouse: string[];
@@ -20,6 +30,7 @@ export interface Family {
   partners: string[];
   children: string[];
   facts: Fact[];
+  sources?: SourceCitation[];
 }
 
 export interface GedcomData {
@@ -85,33 +96,89 @@ function displayValue(value: string): string {
     : trimmed;
 }
 
-function recordName(node: Node): string {
+function webUrl(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && /^https?:\/\/\S+$/i.test(trimmed) ? trimmed : undefined;
+}
+
+function sourceCitations(
+  nodes: Node[],
+  sourcesById: Map<string, RecordNode>,
+): SourceCitation[] {
+  return nodes.flatMap((citation) => {
+    const value = displayValue(citation.value);
+    const id = reference(value);
+    const source = id ? sourcesById.get(id) : undefined;
+    const sourceTitle = source
+      ? displayValue(child(source, "TITL")?.value ?? source.value)
+      : "";
+    const urlNode = source?.children.find((item) =>
+      ["URL", "WWW", "_URL", "_WWW"].includes(item.tag),
+    );
+    const url = webUrl(urlNode?.value) ?? (!id ? webUrl(value) : undefined);
+    const title =
+      sourceTitle || (id ? (url ? "View source" : `Source ${id}`) : value);
+    return title ? [{ title, ...(url ? { url } : {}) }] : [];
+  });
+}
+
+function recordName(
+  node: Node,
+): Pick<Person, "name" | "firstName" | "surname"> {
   const nameNode = child(node, "NAME");
   const given = nameNode ? child(nameNode, "GIVN")?.value.trim() : undefined;
   const surname = nameNode ? child(nameNode, "SURN")?.value.trim() : undefined;
-  if (given || surname) return [given, surname].filter(Boolean).join(" ");
+  if (given || surname) {
+    return {
+      name: [given, surname].filter(Boolean).join(" "),
+      firstName: given?.split(/\s+/)[0] ?? "",
+      surname: surname ?? "",
+    };
+  }
 
   const raw = nameNode?.value.trim() ?? "";
   const match = raw.match(/^(.*?)\/([^/]*)\/(.*)$/);
-  if (!match) return raw || "Unnamed person";
-  return (
-    [match[1].trim(), match[2].trim(), match[3].trim()]
-      .filter(Boolean)
-      .join(" ") || "Unnamed person"
-  );
+  if (match) {
+    const givenName = match[1].trim();
+    const familyName = match[2].trim();
+    return {
+      name:
+        [givenName, familyName, match[3].trim()].filter(Boolean).join(" ") ||
+        "Unnamed person",
+      firstName: givenName.split(/\s+/)[0] ?? "",
+      surname: familyName,
+    };
+  }
+
+  const name = raw || "Unnamed person";
+  const parts = raw.split(/\s+/);
+  return {
+    name,
+    firstName: parts[0] ?? "",
+    surname: parts.length > 1 ? parts[parts.length - 1] : (parts[0] ?? ""),
+  };
 }
 
-function facts(node: Node, excludedTags: Set<string>): Fact[] {
+function facts(
+  node: Node,
+  excludedTags: Set<string>,
+  sourcesById: Map<string, RecordNode>,
+): Fact[] {
   return node.children
     .filter((item) => !excludedTags.has(item.tag))
     .map((item) => {
       const place = child(item, "PLAC")?.value;
       const date = child(item, "DATE")?.value;
+      const type = item.tag === "EVEN" ? child(item, "TYPE")?.value : undefined;
+      const displayType = type ? displayValue(type) : "";
+      const citations = sourceCitations(children(item, "SOUR"), sourcesById);
       return {
         tag: item.tag,
         value: displayValue(item.value),
+        ...(displayType ? { type: displayType } : {}),
         ...(date ? { date: displayValue(date) } : {}),
         ...(place ? { place: displayValue(place) } : {}),
+        ...(citations.length ? { sources: citations } : {}),
       };
     });
 }
@@ -168,8 +235,12 @@ function parseRecords(text: string): {
   return { records, warnings };
 }
 
-function extractFacts(record: Node, excludedTags: Set<string>): Fact[] {
-  return facts(record, excludedTags);
+function extractFacts(
+  record: Node,
+  excludedTags: Set<string>,
+  sourcesById: Map<string, RecordNode>,
+): Fact[] {
+  return facts(record, excludedTags, sourcesById);
 }
 
 export function parseGedcom(text: string): GedcomData {
@@ -177,6 +248,11 @@ export function parseGedcom(text: string): GedcomData {
   const peopleById = new Map<string, Person>();
   const familiesById = new Map<string, Family>();
   const notesById = new Map<string, string>();
+  const sourcesById = new Map(
+    records
+      .filter((record) => record.tag === "SOUR" && record.id)
+      .map((record) => [record.id, record]),
+  );
   let warnings = parseWarnings;
   let sourceCount = 0;
 
@@ -191,11 +267,13 @@ export function parseGedcom(text: string): GedcomData {
     if (record.tag === "INDI") {
       if (!record.id || peopleById.has(record.id)) warnings += 1;
       if (!record.id) continue;
+      const citations = sourceCitations(children(record, "SOUR"), sourcesById);
       peopleById.set(record.id, {
         id: record.id,
-        name: recordName(record),
+        ...recordName(record),
         sex: child(record, "SEX")?.value.trim() ?? "",
-        facts: extractFacts(record, PERSON_METADATA),
+        facts: extractFacts(record, PERSON_METADATA, sourcesById),
+        ...(citations.length ? { sources: citations } : {}),
         notes: children(record, "NOTE")
           .map((note) => {
             const value = displayValue(note.value);
@@ -213,6 +291,7 @@ export function parseGedcom(text: string): GedcomData {
     } else if (record.tag === "FAM") {
       if (!record.id || familiesById.has(record.id)) warnings += 1;
       if (!record.id) continue;
+      const citations = sourceCitations(children(record, "SOUR"), sourcesById);
       familiesById.set(record.id, {
         id: record.id,
         partners: [...children(record, "HUSB"), ...children(record, "WIFE")]
@@ -221,7 +300,8 @@ export function parseGedcom(text: string): GedcomData {
         children: children(record, "CHIL")
           .map((node) => reference(node.value.trim()))
           .filter((id): id is string => Boolean(id)),
-        facts: extractFacts(record, FAMILY_METADATA),
+        facts: extractFacts(record, FAMILY_METADATA, sourcesById),
+        ...(citations.length ? { sources: citations } : {}),
       });
     }
   }
@@ -234,7 +314,9 @@ export function parseGedcom(text: string): GedcomData {
   };
 }
 
-export function displayFactTag(tag: string): string {
+export function displayFactTag(tag: string, type?: string): string {
+  if (tag === "EVEN" && type?.trim()) return displayValue(type);
+
   const labels: Record<string, string> = {
     ADDR: "Address",
     ALIA: "Alias",
@@ -245,6 +327,7 @@ export function displayFactTag(tag: string): string {
     BURI: "Burial",
     CREM: "Cremation",
     MARR: "Marriage",
+    _MDCL: "Medical Notes",
     _MILT: "Military Service",
     DIV: "Divorce",
     OCCU: "Occupation",
@@ -255,6 +338,7 @@ export function displayFactTag(tag: string): string {
     IMMI: "Immigration",
     NATU: "Naturalisation",
     PROB: "Probate",
+    RELI: "Religion",
     RETI: "Retired",
     WILL: "Will",
   };
@@ -266,7 +350,7 @@ export function matchesPersonSearch(
   query: string,
 ): boolean {
   const search = query.trim().toLocaleLowerCase();
-  if (!search) return true;
+  if (!search) return !/^[?\d]/.test(person.name.trimStart());
 
   const terms = search.split(/\s+/);
   const matchesTerms = (value: string): boolean => {
@@ -286,5 +370,18 @@ export function matchesPersonSearch(
       (fact) => fact.tag === "ALIA" && matchesTerms(fact.value),
     ) ||
     person.id.toLocaleLowerCase().includes(search)
+  );
+}
+
+export function comparePeopleBySurnameThenFirstName(
+  first: Pick<Person, "name" | "firstName" | "surname">,
+  second: Pick<Person, "name" | "firstName" | "surname">,
+): number {
+  const compare = (left: string, right: string) =>
+    left.localeCompare(right, undefined, { sensitivity: "base" });
+  return (
+    compare(first.surname || first.name, second.surname || second.name) ||
+    compare(first.firstName, second.firstName) ||
+    compare(first.name, second.name)
   );
 }

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
+  comparePeopleBySurnameThenFirstName,
   displayFactTag,
   matchesPersonSearch,
   parseGedcom,
   type Family,
   type GedcomData,
   type Person,
+  type SourceCitation,
 } from "./gedcom";
 import { supabase } from "./supabase";
 
@@ -26,6 +28,43 @@ function factSummary(fact: {
   place?: string;
 }): string {
   return [fact.date, fact.place, fact.value].filter(Boolean).join(" · ");
+}
+
+function SourceLinks({ sources }: { sources?: SourceCitation[] }) {
+  if (!sources?.length) return null;
+
+  const sourceNames = sources.map((source) => source.title).join("; ");
+  const heading = sources.length === 1 ? "Source" : "Sources";
+  const description = `${heading}: ${sourceNames}`;
+
+  return (
+    <span className="fact-sources">
+      <span
+        className="source-tip"
+        tabIndex={0}
+        role="group"
+        aria-label={description}
+      >
+        <span className="source-indicator" aria-hidden="true">
+          i
+        </span>
+        <span className="source-tooltip">
+          <strong>{heading}</strong>
+          {sources.map((source, index) => (
+            <span key={`${source.title}-${index}`}>
+              {source.url ? (
+                <a href={source.url} target="_blank" rel="noreferrer">
+                  {source.title}
+                </a>
+              ) : (
+                source.title
+              )}
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
 }
 
 function FamilyLinks({
@@ -322,10 +361,7 @@ function App() {
   const results = useMemo(() => {
     if (!data) return [];
     const search = query.trim().toLocaleLowerCase();
-    const sorted = [...data.people].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-    if (!search) return sorted.slice(0, 100);
+    const sorted = [...data.people].sort(comparePeopleBySurnameThenFirstName);
     return sorted
       .filter((item) => matchesPersonSearch(item, search))
       .slice(0, 100);
@@ -677,7 +713,7 @@ function App() {
               )}
             </label>
             <p className="list-caption">
-              {query ? "Search results · up to 100" : "A–Z · First 100"}
+              {query ? "Search results · up to 100" : "Surname A–Z · First 100"}
             </p>
             <div className="people-list">
               {results.map((item) => (
@@ -753,7 +789,10 @@ function App() {
                         <div className="event-row" key={`${fact.tag}-${index}`}>
                           <span className="event-marker" />
                           <div>
-                            <strong>{displayFactTag(fact.tag)}</strong>
+                            <strong>
+                              {displayFactTag(fact.tag, fact.type)}
+                              <SourceLinks sources={fact.sources} />
+                            </strong>
                             <p>
                               {factSummary(fact) ||
                                 "No further details recorded"}
@@ -768,6 +807,15 @@ function App() {
                     </p>
                   )}
                 </section>
+
+                {person.sources?.length ? (
+                  <section className="detail-section">
+                    <div className="section-title">
+                      <h3>Sources</h3>
+                      <SourceLinks sources={person.sources} />
+                    </div>
+                  </section>
+                ) : null}
 
                 {person.notes.length > 0 && (
                   <section className="detail-section">
@@ -789,6 +837,7 @@ function App() {
                   >
                     <div className="section-title">
                       <h3>Family of origin</h3>
+                      <SourceLinks sources={family.sources} />
                       <span>{family.id}</span>
                     </div>
                     <FamilyLinks
@@ -807,7 +856,8 @@ function App() {
                     />
                     {family.facts.map((fact, index) => (
                       <p className="family-fact" key={`${fact.tag}-${index}`}>
-                        {displayFactTag(fact.tag)}
+                        {displayFactTag(fact.tag, fact.type)}
+                        <SourceLinks sources={fact.sources} />
                         {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
                       </p>
                     ))}
@@ -821,6 +871,7 @@ function App() {
                   >
                     <div className="section-title">
                       <h3>Partners &amp; children</h3>
+                      <SourceLinks sources={family.sources} />
                       <span>{family.id}</span>
                     </div>
                     <FamilyLinks
@@ -839,7 +890,8 @@ function App() {
                     />
                     {family.facts.map((fact, index) => (
                       <p className="family-fact" key={`${fact.tag}-${index}`}>
-                        {displayFactTag(fact.tag)}
+                        {displayFactTag(fact.tag, fact.type)}
+                        <SourceLinks sources={fact.sources} />
                         {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
                       </p>
                     ))}
