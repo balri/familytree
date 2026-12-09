@@ -319,6 +319,7 @@ export function displayFactTag(tag: string, type?: string): string {
 
   const labels: Record<string, string> = {
     ADDR: "Address",
+    ADOP: "Adoption",
     ALIA: "Alias",
     BIRT: "Birth",
     DEAT: "Death",
@@ -335,11 +336,14 @@ export function displayFactTag(tag: string, type?: string): string {
     EVEN: "Event",
     EDUC: "Education",
     EMIG: "Emigration",
+    ENGA: "Engagement",
     IMMI: "Immigration",
     NATU: "Naturalisation",
+    ORDN: "Ordination",
     PROB: "Probate",
     RELI: "Religion",
     RETI: "Retired",
+    TITL: "Title",
     WILL: "Will",
   };
   return labels[tag] ?? tag.replaceAll("_", " ");

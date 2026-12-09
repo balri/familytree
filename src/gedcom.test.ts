@@ -120,6 +120,13 @@ describe("parseGedcom", () => {
     expect(displayFactTag("_MILT")).toBe("Military Service");
   });
 
+  it("labels the missing archive fact tags", () => {
+    expect(displayFactTag("ADOP")).toBe("Adoption");
+    expect(displayFactTag("ENGA")).toBe("Engagement");
+    expect(displayFactTag("ORDN")).toBe("Ordination");
+    expect(displayFactTag("TITL")).toBe("Title");
+  });
+
   it("uses an EVEN TYPE as its label", () => {
     const data = parseGedcom(`0 @I1@ INDI
 1 EVEN

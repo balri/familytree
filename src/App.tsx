@@ -910,13 +910,15 @@ function App() {
                       people={peopleById}
                       onSelect={showPerson}
                     />
-                    {family.facts.map((fact, index) => (
-                      <p className="family-fact" key={`${fact.tag}-${index}`}>
-                        {displayFactTag(fact.tag, fact.type)}
-                        <SourceLinks sources={fact.sources} />
-                        {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
-                      </p>
-                    ))}
+                    {family.facts
+                      .filter((fact) => fact.tag !== "MARR")
+                      .map((fact, index) => (
+                        <p className="family-fact" key={`${fact.tag}-${index}`}>
+                          {displayFactTag(fact.tag, fact.type)}
+                          <SourceLinks sources={fact.sources} />
+                          {factSummary(fact) ? ` · ${factSummary(fact)}` : ""}
+                        </p>
+                      ))}
                   </section>
                 ))}
 
