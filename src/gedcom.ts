@@ -328,7 +328,7 @@ export function displayFactTag(tag: string, type?: string): string {
     BURI: "Burial",
     CREM: "Cremation",
     MARR: "Marriage",
-    _MDCL: "Medical Notes",
+    _MDCL: "Medical History",
     _MILT: "Military Service",
     DIV: "Divorce",
     OCCU: "Occupation",
